@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">מצפן משימות</string>
+    <string name="widget_name">מצפן: מה עכשיו</string>
+    <string name="widget_desc">משימות לדיווח, מה שקבוע להיום, ודחוף וחשוב</string>
+    <string name="refresh">רענון</string>
+</resources>
