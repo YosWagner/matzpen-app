@@ -26,9 +26,14 @@ jobs:
 
       - name: Restore signing key
         env:
-          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > android/release.jks; else echo "::warning::No KEYSTORE_B64 secret; building with debug key (updates will not install over it)"; fi
+          if [ -n "$KS_PASS" ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in android/release.jks.enc -out android/release.jks -pass env:KS_PASS
+            echo "SIGNED=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning::KEYSTORE_PASS secret is missing: building a test APK only, no release is published."
+          fi
 
       - name: Build release APK
         working-directory: android
@@ -40,7 +45,15 @@ jobs:
       - name: Rename APK
         run: cp android/app/build/outputs/apk/release/app-release.apk matzpen.apk
 
+      - name: Upload test build
+        if: env.SIGNED != '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: matzpen-unsigned-test
+          path: matzpen.apk
+
       - name: Publish release
+        if: env.SIGNED == '1'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}

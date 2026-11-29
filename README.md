@@ -36,4 +36,4 @@
 ## פיתוח
 - הממשק רץ גם בדפדפן: `https://yoswagner.github.io/matzpen-app/`
 - `docs/shim.js` מחקה את ממשק הנתונים של Claude (`db`, `mcp`) מעל השרת, ולכן אותו `index.html` רץ גם כ־artifact ב־Claude.
-- חתימת ה־APK נשמרת ב־Secrets של ה־repo (`KEYSTORE_B64`, `KEYSTORE_PASS`). בלעדיהם עדכונים לא יותקנו מעל הגרסה הקיימת.
+- מפתח החתימה שמור מוצפן ב־`android/release.jks.enc`; הסיסמה נמצאת ב־Secret בשם `KEYSTORE_PASS`. בלי הסיסמה נבנית גרסת בדיקה בלבד ולא מתפרסם Release.
