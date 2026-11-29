@@ -237,6 +237,10 @@ input.chk{width:20px;height:20px;margin:3px 0 0;flex:none;accent-color:var(--acc
 .err{color:var(--danger);font-weight:600}
 .toast{position:fixed;bottom:18px;inset-inline:16px;margin:0 auto;max-width:520px;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;z-index:30;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .toast .tact{border:0;background:transparent;color:var(--accent);font:inherit;font-weight:700;padding:4px 6px;filter:brightness(1.4)}
+.catrow2{display:grid;gap:6px;padding:8px 0;border-bottom:1px solid var(--line)}
+.catline{display:flex;gap:8px;align-items:center}
+.catline input{flex:1;min-width:0}
+.btn.small{padding:4px 10px;font-size:.85rem}
 /* swipe */
 [data-swipe-id]{touch-action:pan-y}
 .swiping{transition:none!important;position:relative;z-index:2}
@@ -517,21 +521,39 @@ async function addCategory(name){
   return c.id;
 }
 function openCats(){
-  const list=structuredClone(S.settings.categories);
-  const counts={}; for(const t of S.tasks.values()) if(t.category) counts[t.category]=(counts[t.category]||0)+1;
+  const counts=()=>{ const m={}; for(const t of S.tasks.values()) if(t.category) m[t.category]=(m[t.category]||0)+1; return m; };
   const box=h("div",{class:"cats"});
-  const draw=()=>box.replaceChildren(...list.map((c,idx)=>h("div",{class:"catrow"},
-    h("input",{type:"text",id:"cat-"+c.id,value:c.name,"aria-label":"שם קטגוריה",oninput:e=>c.name=e.target.value}),
-    h("div",{class:"swatches"},PALETTE.map(col=>h("button",{class:"sw",type:"button","--cc":col,"aria-label":"צבע","aria-pressed":String(c.color===col),onclick:()=>{c.color=col;draw();}}))),
-    icon("x", counts[c.id]?`מחק (${counts[c.id]} משימות יישארו בלי קטגוריה)`:"מחק קטגוריה",()=>{list.splice(idx,1);draw();}))));
+  const save=list=>{ S.settings={...S.settings,categories:list}; return writeDoc("__settings",()=>S.setRef.set(S.settings)); };
+  const draw=()=>{ const cnt=counts(); const list=S.settings.categories;
+    box.replaceChildren(...list.map((c,idx)=>h("div",{class:"catrow2"},
+      h("div",{class:"catline"},
+        h("span",{class:"dot","--cc":c.color}),
+        h("input",{type:"text",id:"cat-"+c.id,value:c.name,"aria-label":"שם קטגוריה",onchange:e=>{ const v=e.target.value.trim(); if(!v||v===c.name) return; rec("s:","שינוי שם קטגוריה",structuredClone(S.settings)); save(list.map(x=>x.id===c.id?{...x,name:v}:x)).then(()=>{ draw(); render(); }); }}),
+        h("span",{class:"muted small",style:{whiteSpace:"nowrap"}},cnt[c.id]?cnt[c.id]+" משימות":"ריקה"),
+        h("button",{class:"btn danger small",type:"button",onclick:()=>askDel(c)},"מחק")),
+      h("div",{class:"swatches"},PALETTE.map(col=>h("button",{class:"sw",type:"button","--cc":col,"aria-label":"צבע","aria-pressed":String(c.color===col),onclick:()=>{ rec("s:","צבע קטגוריה",structuredClone(S.settings)); save(list.map(x=>x.id===c.id?{...x,color:col}:x)).then(()=>{ draw(); render(); }); }})))))); };
+  function askDel(c){
+    const n=counts()[c.id]||0;
+    const target=h("select",{id:"cat-move"},h("option",{value:""},"ללא קטגוריה"),S.settings.categories.filter(x=>x.id!==c.id).map(x=>h("option",{value:x.id},x.name)));
+    modal(`למחוק את הקטגוריה "${c.name}"?`,[
+      n?h("label",{class:"f",for:"cat-move"},`${n} המשימות שבה יעברו אל:`,target):h("p",{class:"muted"},"אין בה משימות."),
+      h("p",{class:"muted small",style:{margin:0}},"המשימות עצמן לא נמחקות. אפשר לבטל בכפתור ↶ בטל.")],
+      [h("button",{class:"btn danger",onclick:async()=>{
+        const to=n?target.value:"";
+        rec("s:","מחיקת קטגוריה: "+c.name,structuredClone(S.settings));
+        for(const t of S.tasks.values()) if(t.category===c.id){ rec("t:"+t.id,"מחיקת קטגוריה: "+c.name,snapTask(t.id)); S.col.doc(t.id).update({category:to}); }
+        if(S.catFilter===c.id) S.catFilter=null; if(S.quick.cat===c.id) S.quick.cat="";
+        await save(S.settings.categories.filter(x=>x.id!==c.id));
+        render(); toast(`הקטגוריה "${c.name}" נמחקה`,6000,{label:"בטל",fn:undoLast}); openCats(); }},"מחק קטגוריה"),
+       h("button",{class:"btn",onclick:openCats},"ביטול")]);
+  }
   draw();
   const nc=h("input",{type:"text",id:"cats-new",placeholder:"קטגוריה חדשה, למשל: ריתוך"});
-  const add=()=>{ const v=nc.value.trim(); if(!v) return; list.push({id:uid(),name:v,color:PALETTE[list.length%PALETTE.length]}); nc.value=""; draw(); nc.focus(); };
+  const add=async()=>{ const v=nc.value.trim(); if(!v) return; nc.value=""; await addCategory(v); draw(); render(); nc.focus(); };
   nc.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();add();}});
-  modal("קטגוריות",[h("p",{class:"muted small",style:{margin:0}},"שנה שם, בחר צבע, מחק או הוסף. מחיקת קטגוריה לא מוחקת את המשימות שבה."),box,
+  modal("קטגוריות",[h("p",{class:"muted small",style:{margin:0}},"כל שינוי נשמר מיד. שינוי שם נשמר כשיוצאים מהשדה."),box,
     h("div",{style:{display:"flex",gap:"8px"}},nc,h("button",{class:"btn",type:"button",onclick:add},"הוסף"))],
-    [h("button",{class:"btn primary",onclick:()=>{ const clean=list.map(c=>({...c,name:c.name.trim()})).filter(c=>c.name); if(S.catFilter && !clean.some(c=>c.id===S.catFilter)) S.catFilter=null; closeModal(); saveSettings({...S.settings,categories:clean}); }},"שמור"),
-     h("button",{class:"btn",onclick:closeModal},"ביטול")]);
+    [h("button",{class:"btn primary",onclick:closeModal},"סיום")]);
 }
 
 function catBar(){
@@ -1196,9 +1218,12 @@ async function openSchedule(id, minutes){
     status.textContent=errors.length?`לא הצלחתי לקרוא: ${errors.map(x=>calName(x.cal)).join(", ")}. ייתכן שיש שם התנגשויות.`:"";
   }
   function recomputeSugg(){
-    st.sugg=findSlots(busyList(), st.dur, today, S.settings.daysAhead, t.deadline);
+    const near=findSlots(busyList(), st.dur, today, S.settings.daysAhead, t.deadline);
+    const {start:vs,n:vn}=range();
+    const far=vs>addDays(today,S.settings.daysAhead-1) && st.covered.some(([a,b])=>a<=vs&&b>=addDays(vs,vn)) ? findSlots(busyList(), st.dur, vs, vn, t.deadline) : [];
+    st.sugg=[...near,...far.filter(f=>!near.some(x=>x.start===f.start))];
     chips.replaceChildren(h("span",{class:"small muted"},st.sugg.length?"הצעות:":`אין חלון פנוי של ${st.dur} דקות ב־${S.settings.daysAhead} הימים הקרובים בשעות שהגדרת. אפשר ללחוץ על כל זמן ביומן.`),
-      ...st.sugg.map(s=>h("button",{class:"tog"+(s.late?" late":""),"aria-pressed":String(!!st.sel&&st.sel.start===s.start),onclick:()=>{ select(s.start); st.cursor=st.mode==="7"?startOfDay(s.start):startOfDay(s.start); st.scrolled=false; draw(); }},slotLabel(s.start,s.end))));
+      ...(()=>{ const {start:vs,n:vn}=range(); const inView=st.sugg.filter(x=>x.start>=vs&&x.start<addDays(vs,vn)); const list=[...st.sugg.slice(0,3),...inView.filter(x=>!st.sugg.slice(0,3).includes(x))].slice(0,6); return list; })().map(s=>h("button",{class:"tog"+(s.late?" late":""),"aria-pressed":String(!!st.sel&&st.sel.start===s.start),onclick:()=>{ select(s.start); st.cursor=st.mode==="7"?startOfDay(s.start):startOfDay(s.start); st.scrolled=false; draw(); }},slotLabel(s.start,s.end))));
   }
   function conflicts(s,e){ return [...st.events.values()].filter(x=>x.busy && x.s<e && x.e>s); }
   function select(start){
@@ -1278,7 +1303,7 @@ async function openSchedule(id, minutes){
   async function nav(dir){
     if(dir===0){} else st.cursor=addDays(st.cursor, dir*(st.mode==="7"?7:st.mode==="3"?3:1));
     draw._top=null;
-    const {start,n}=range(); await ensure(start, addDays(start,n)); draw();
+    const {start,n}=range(); await ensure(start, addDays(start,n)); recomputeSugg(); draw();
   }
   dur.addEventListener("change",()=>{ st.dur=Math.max(5,parseInt(dur.value)||60); recomputeSugg(); if(st.sel) select(st.sel.start); draw(); });
   confirmBar.replaceChildren(h("span",{class:"small muted"},"בחר הצעה, או לחץ על זמן ביומן."));
@@ -1288,12 +1313,19 @@ async function openSchedule(id, minutes){
       h("label",{class:"small",for:"s-dur",style:{display:"flex",gap:"6px",alignItems:"center",fontWeight:"600"}},"משך (דק')",dur),
       seg,
       h("div",{class:"calnav"},
-        h("button",{class:"icon","aria-label":"הקודם",onclick:()=>nav(-1),html:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>'}),
+        h("button",{class:"btn small","aria-label":"הקודם",onclick:()=>nav(-1)},"‹ הקודם"),
         h("button",{class:"btn small",onclick:()=>{st.cursor=today; st.scrolled=false; nav(0);}},"היום"),
-        h("button",{class:"icon","aria-label":"הבא",onclick:()=>nav(1),html:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>'}),
-        label)),
+        h("button",{class:"btn small","aria-label":"הבא",onclick:()=>nav(1)},"הבא ›"),
+        h("input",{type:"date",id:"s-jump","aria-label":"עבור לתאריך",style:{width:"auto",padding:"4px 6px"},onchange:e=>{ if(!e.target.value) return; st.cursor=startOfDay(new Date(e.target.value+"T12:00:00")); st.scrolled=false; nav(0); }})),
+      label),
     chips, status, gridBox, legend, confirmBar
   ],[], "wide");
+  (()=>{ let p=null; gridBox.style.touchAction="pan-y";
+    gridBox.addEventListener("pointerdown",e=>{ if(e.pointerType!=="mouse") p={x:e.clientX,y:e.clientY}; });
+    gridBox.addEventListener("pointerup",e=>{ if(!p) return; const dx=e.clientX-p.x, dy=e.clientY-p.y; p=null;
+      if(Math.abs(dx)>70 && Math.abs(dx)>Math.abs(dy)*2){ gridBox.dataset.swiped="1"; setTimeout(()=>delete gridBox.dataset.swiped,300); nav(dx>0?1:-1); } });
+    gridBox.addEventListener("click",e=>{ if(gridBox.dataset.swiped){ e.stopPropagation(); e.preventDefault(); } },true);
+  })();
   draw();
   const {start,n}=range();
   await ensure(Math.min(start,today), Math.max(addDays(start,n), addDays(today,S.settings.daysAhead+1)));
