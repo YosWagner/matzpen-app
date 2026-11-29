@@ -26,6 +26,7 @@
     try {
       r = await fetch(c.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ token: c.token, op }, body || {})), redirect: "follow" });
     } catch (e) { throw { code: "server_unavailable", retryable: true, message: "אין חיבור לשרת" }; }
+    if (r.status === 404 || r.status === 405 || r.status === 401 || r.status === 403) throw { code: "bad_url", message: "הכתובת אינה כתובת Web app פעילה (שגיאה " + r.status + "). העתק את ה־Web app URL מ־Deploy ← Manage deployments; היא צריכה להתחיל ב־https://script.google.com/macros/s/ ולהסתיים ב־/exec." };
     if (!r.ok) throw { code: "server_unavailable", retryable: true, message: "השרת החזיר " + r.status };
     let j; try { j = await r.json(); } catch (e) { throw { code: "upstream_error", message: "תשובה לא תקינה מהשרת. ודא שהכתובת מסתיימת ב־/exec ושהפריסה היא Web app." }; }
     if (!j.ok) {
@@ -165,7 +166,9 @@
     if (msg) wrap.querySelector("#mz-err").textContent = msg;
     wrap.querySelector("#mz-go").onclick = async () => {
       const url = wrap.querySelector("#mz-url").value.trim(), token = wrap.querySelector("#mz-token").value.trim();
-      const err = wrap.querySelector("#mz-err"); err.textContent = "בודק…";
+      const err = wrap.querySelector("#mz-err");
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(url) && !/localhost|127\.0\.0\.1/.test(url)) { err.textContent = "הכתובת צריכה להיראות כך: https://script.google.com/macros/s/…/exec. מעתיקים אותה מ־Deploy ← Manage deployments ← Web app URL (לא את כתובת העורך)."; return; }
+      err.textContent = "בודק…";
       try { await api("ping", {}, { url, token }); setCfg({ url, token }); ls.set(CACHE, null); location.reload(); }
       catch (e) { err.textContent = e.message || "החיבור נכשל"; }
     };
