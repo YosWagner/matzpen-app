@@ -3,7 +3,7 @@
  * נשמר בתוך Google Sheet. הנתונים בגיליון "docs", כל שורה היא מסמך JSON.
  * גרסה: ראה VERSION. לעדכון: מדביקים קוד חדש ← Deploy ← Manage deployments ← עריכה ← New version.
  */
-const VERSION = 1;
+const VERSION = 2;
 const TZ = 'Asia/Jerusalem';
 const SHEET = 'docs';
 
@@ -172,13 +172,20 @@ function cal_(tool, input) {
 /* ---------- widget summary ---------- */
 function widget_() {
   const docs = listDocs_();
+  // The app pushes a ready summary (respects deferred tasks etc.); use it when present.
+  const pushed = docs.find(d => d.col === 'config' && d.id === 'widget');
+  if (pushed && pushed.data && Array.isArray(pushed.data.items)) {
+    return Object.assign({}, pushed.data, { updated: Date.now() });
+  }
   const tasks = docs.filter(d => d.col === 'tasks').map(d => Object.assign({ id: d.id }, d.data));
   const settingsDoc = docs.find(d => d.col === 'config' && d.id === 'settings');
   const cats = {};
   ((settingsDoc && settingsDoc.data.categories) || []).forEach(c => { cats[c.id] = c; });
   const byId = {};
   tasks.forEach(t => { byId[t.id] = t; });
-  const open = tasks.filter(t => t.status !== 'done');
+  const todayS = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  const snoozed = t => { let x = t, g = 0; while (x && g++ < 20) { if (x.snoozeUntil && x.snoozeUntil > todayS) return true; x = x.parentId ? byId[x.parentId] : null; } return false; };
+  const open = tasks.filter(t => t.status !== 'done' && !snoozed(t));
   const hasOpenKids = {};
   open.forEach(t => { if (t.parentId) hasOpenKids[t.parentId] = true; });
   const now = Date.now();
