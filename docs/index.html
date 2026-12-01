@@ -290,7 +290,7 @@ const DAYS = ["ראשון","שני","שלישי","רביעי","חמישי","שי
 const DEFAULTS = {
   categories: [], maxDepth: 3, calendars: ["primary"], calNames: {}, targetCalendar: "primary",
   hours: {0:{on:true,from:"16:00",to:"21:30"},1:{on:true,from:"16:00",to:"21:30"},2:{on:true,from:"16:00",to:"21:30"},3:{on:true,from:"16:00",to:"21:30"},4:{on:true,from:"16:00",to:"21:30"},5:{on:true,from:"08:00",to:"13:00"},6:{on:false,from:"09:00",to:"12:00"}},
-  showCalendars: [], daysAhead: 7, staleDays: 7, bufferMin: 10, defaultEstimate: 60
+  showCalendars: [], autoSchedule: "top", daysAhead: 7, staleDays: 7, bufferMin: 10, defaultEstimate: 60
 };
 
 const S = {
@@ -605,7 +605,7 @@ function composer(){
     if(btn) btn.disabled=true;
     const lines=parsePaste(items.value); const props={urgent:S.quick.urgent, important:S.quick.important, category:cat.value==="__new"?"":cat.value};
     title.value=""; items.value="";
-    try{ const id=await createTask({...props,title:v}); if(lines.length) await createLines(lines,id,props); }catch(e){}
+    try{ const id=await createTask({...props,title:v}); if(lines.length) await createLines(lines,id,props); autoSched(id,false); }catch(e){}
     if(btn) btn.disabled=false;
     const t=document.getElementById("c-title"); if(t) t.focus();
   }
@@ -746,7 +746,7 @@ function noteCard(t){
   const canSub=depthOf(t)<S.settings.maxDepth && t.status!=="done";
   const addIn=canSub?h("input",{type:"text",id:"add-"+t.id,placeholder:"+ פריט ברשימה","aria-label":"פריט חדש ב"+t.title,autocomplete:"off"}):null;
   if(addIn) addIn.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); const v=addIn.value.trim(); if(!v) return; addIn.value="";
-    createTask({title:v,parentId:t.id,urgent:t.urgent,important:t.important,category:t.category,order:Date.now()}); }});
+    createTask({title:v,parentId:t.id,urgent:t.urgent,important:t.important,category:t.category,order:Date.now()}).then(id=>autoSched(id,true)); }});
   const chips=[];
   if(c) chips.push(h("span",{class:"chip cat","--cc":c.color},c.name));
   const ns=nextSlot(t); if(ns) chips.push(h("span",{class:"chip ok"},fmtDT.format(ns.start)));
@@ -790,7 +790,7 @@ function viewKeep(){
 
 function quickAdd(){
   const inp=h("input",{type:"text",id:"quick-title",placeholder:"משימה חדשה…","aria-label":"משימה חדשה",enterkeyhint:"done"});
-  const add=()=>{ const v=inp.value.trim(); if(!v) return; createTask({title:v, urgent:S.quick.urgent, important:S.quick.important, category:S.quick.cat}); inp.value=""; inp.focus(); };
+  const add=()=>{ const v=inp.value.trim(); if(!v) return; createTask({title:v, urgent:S.quick.urgent, important:S.quick.important, category:S.quick.cat}).then(id=>autoSched(id,false)); inp.value=""; inp.focus(); };
   inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); add(); }});
   const tog=(k,cls,label)=>h("button",{class:"tog "+cls,"aria-pressed":String(S.quick[k]),onclick:e=>{S.quick[k]=!S.quick[k]; e.currentTarget.setAttribute("aria-pressed",String(S.quick[k]));}},label);
   return h("div",{class:"quick"},
@@ -964,6 +964,8 @@ function viewSettings(){
       h("label",{class:"f",for:"max-depth"},"מספר רמות של תתי־משימות",h("input",{type:"number",id:"max-depth",min:"1",max:"8",value:String(st.maxDepth),oninput:e=>st.maxDepth=Math.min(8,Math.max(1,parseInt(e.target.value)||3))})),
       h("label",{class:"f",for:"stale"},"משימה נחשבת נדחקת אחרי (ימים בלי טיפול)",h("input",{type:"number",id:"stale",min:"1",value:String(st.staleDays),oninput:e=>st.staleDays=Math.max(1,parseInt(e.target.value)||7)})),
       h("label",{class:"f",for:"def-est"},"משך ברירת מחדל למשימה (דקות)",h("input",{type:"number",id:"def-est",min:"5",step:"5",value:String(st.defaultEstimate),oninput:e=>st.defaultEstimate=Math.max(5,parseInt(e.target.value)||60)})),
+      h("label",{class:"f",for:"auto-sched"},"שיבוץ ביומן אחרי הוספת משימה",h("select",{id:"auto-sched",onchange:e=>st.autoSchedule=e.target.value},
+        [["top","למשימות ראשיות (בלי תתי־משימות)"],["all","לכל משימה, כולל תתי־משימות"],["off","לא לפתוח אוטומטית"]].map(([v,l])=>h("option",{value:v,selected:(st.autoSchedule||"top")===v},l)))),
       h("label",{class:"f",for:"days-ahead"},"כמה ימים קדימה לחפש זמן",h("input",{type:"number",id:"days-ahead",min:"1",max:"30",value:String(st.daysAhead),oninput:e=>st.daysAhead=Math.min(30,Math.max(1,parseInt(e.target.value)||7))})))));
   // hours
   const hours=h("div",{class:"hours"}, h("span",{class:"small muted"},"יום"),h("span",{class:"small muted"},"מ־"),h("span",{class:"small muted"},"עד"));
@@ -1067,6 +1069,11 @@ function taskForm(t){
   const read=()=>({title:f.title.value.trim(), notes:f.notes.value, estimate:Math.max(5,parseInt(f.est.value)||S.settings.defaultEstimate), deadline:f.dl.value, category:f.cat.value, urgent:f.urgent, important:f.important, links:le.read()});
   return {body,read};
 }
+function autoSched(id, isSub){
+  const m=S.settings.autoSchedule||"top";
+  if(m==="off" || (isSub && m!=="all")) return;
+  setTimeout(()=>{ if(S.tasks.has(id) && !document.querySelector("#modal-root .modal")) openSchedule(id, null, true); }, 60);
+}
 function hostOf(u){ try{ return new URL(u).hostname.replace(/^www\./,""); }catch(e){ return "קישור"; } }
 function linksEditor(list){
   const arr=(Array.isArray(list)?list:[]).map(l=>({title:l.title||"",url:l.url||""}));
@@ -1088,7 +1095,7 @@ function linksEditor(list){
 function openNew(parentId){
   const p=parentId?S.tasks.get(parentId):null;
   const {body,read}=taskForm(p?{urgent:p.urgent,important:p.important,category:p.category}:{});
-  const go=()=>{ const v=read(); if(!v.title) return; createTask({...v,parentId}); closeModal(); if(parentId){ S.collapsed.delete(parentId); render(); } };
+  const go=()=>{ const v=read(); if(!v.title) return; closeModal(); createTask({...v,parentId}).then(id=>autoSched(id,!!parentId)); if(parentId){ S.collapsed.delete(parentId); render(); } };
   body[0].querySelector("input").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();go();}});
   modal(p?"תת־משימה חדשה":"משימה חדשה", p?[h("div",{class:"crumb"},[crumbs(p),p.title].filter(Boolean).join(" › ")),...body]:body, [h("button",{class:"btn primary",onclick:go},"הוסף")]);
 }
@@ -1185,7 +1192,7 @@ async function fetchEvents(from, to){
   return {events, errors};
 }
 
-async function openSchedule(id, minutes){
+async function openSchedule(id, minutes, fresh){
   const t=S.tasks.get(id); if(!t) return;
   const narrow=window.innerWidth<700;
   const today=startOfDay(Date.now());
@@ -1307,7 +1314,7 @@ async function openSchedule(id, minutes){
   }
   dur.addEventListener("change",()=>{ st.dur=Math.max(5,parseInt(dur.value)||60); recomputeSugg(); if(st.sel) select(st.sel.start); draw(); });
   confirmBar.replaceChildren(h("span",{class:"small muted"},"בחר הצעה, או לחץ על זמן ביומן."));
-  modal("שיבוץ ביומן",[
+  modal(fresh?"מתי לעשות את זה?":"שיבוץ ביומן",[
     h("div",null,crumbs(t)?h("div",{class:"crumb"},crumbs(t)):null,h("h3",{style:{margin:0}},t.title)),
     h("div",{class:"calctl"},
       h("label",{class:"small",for:"s-dur",style:{display:"flex",gap:"6px",alignItems:"center",fontWeight:"600"}},"משך (דק')",dur),
@@ -1318,7 +1325,8 @@ async function openSchedule(id, minutes){
         h("button",{class:"btn small","aria-label":"הבא",onclick:()=>nav(1)},"הבא ›"),
         h("input",{type:"date",id:"s-jump","aria-label":"עבור לתאריך",style:{width:"auto",padding:"4px 6px"},onchange:e=>{ if(!e.target.value) return; st.cursor=startOfDay(new Date(e.target.value+"T12:00:00")); st.scrolled=false; nav(0); }})),
       label),
-    chips, status, gridBox, legend, confirmBar
+    chips, status, gridBox, legend, confirmBar,
+    fresh?h("div",{style:{display:"flex",justifyContent:"center"}},h("button",{class:"btn ghost",type:"button",onclick:()=>{ closeModal(); toast("המשימה נשמרה בלי זמן ביומן",5000,{label:"לדחות",fn:()=>openSnooze(id)}); }},"בלי זמן ביומן כרגע")):null
   ],[], "wide");
   (()=>{ let p=null; gridBox.style.touchAction="pan-y";
     gridBox.addEventListener("pointerdown",e=>{ if(e.pointerType!=="mouse") p={x:e.clientX,y:e.clientY}; });
