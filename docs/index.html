@@ -484,6 +484,8 @@ function render(){
   if(S.dbMissing) parts.push(h("div",{class:"notice"},"הנתונים נשמרים רק כשהדף פתוח מתוך החשבון שלך ב־Claude. בתצוגה הזאת אי אפשר לקרוא או לשמור משימות."));
   else if(S.timedOut && !S.loaded) parts.push(h("div",{class:"notice"},"לא הצלחתי להגיע לנתונים עדיין. בדוק את החיבור לאינטרנט; הדף ימשיך לנסות לבד."));
   const pend=pendingCheckins();
+  const ns=needsScheduling();
+  if(ns.length) parts.push(h("div",{class:"banner",style:{borderInlineStartColor:"var(--q2)"}}, h("span",null, ns.length===1?`הגיע הזמן לתזמן: ${ns[0].title}`:`${ns.length} משימות מחכות שתקבע להן זמן`), h("button",{class:"btn primary",onclick:()=>openSchedule(ns[0].id,null,true)},"לתזמן")));
   if(pend.length && S.view!=="checkin") parts.push(h("div",{class:"banner"}, h("span",null, pend.length===1?"חלון זמן אחד הסתיים. עמדת במשימה?":`${pend.length} חלונות זמן הסתיימו. עמדת במשימות?`), h("button",{class:"btn primary",onclick:()=>{S.view="checkin";render();}},"לדיווח")));
   const v={tree:()=>S.layout==="list"?viewTree():viewKeep(), matrix:viewMatrix, backlog:viewBacklog, checkin:viewCheckin, links:viewLinks, settings:viewSettings}[S.view]||viewTree;
   parts.push(v());
@@ -1074,6 +1076,23 @@ function autoSched(id, isSub){
   if(m==="off" || (isSub && m!=="all")) return;
   setTimeout(()=>{ if(S.tasks.has(id) && !document.querySelector("#modal-root .modal")) openSchedule(id, null, true); }, 60);
 }
+function needsScheduling(){ const now=Date.now(); return [...S.tasks.values()].filter(t=>t.status!=="done" && t.schedNudge && t.schedNudge<=now && !nextSlot(t) && !hiddenBySnooze(t)).sort((a,b)=>a.schedNudge-b.schedNudge); }
+function eveningAt(dayOffset){ const d=new Date(); d.setDate(d.getDate()+dayOffset); d.setHours(21,30,0,0); return +d; }
+async function remindToSchedule(id, when){
+  const t=S.tasks.get(id); if(!t) return;
+  closeModal();
+  let evId="";
+  if(t.nudgeEventId) delEvent({eventId:t.nudgeEventId,calendarId:t.nudgeCal||S.settings.targetCalendar});
+  if(S.mcp){
+    const input={summary:"לתזמן במצפן: "+t.title, startTime:localISO(when), endTime:localISO(when+15*6e4),
+      description:"תזכורת ממצפן משימות: לקבוע זמן ביומן למשימה \""+t.title+"\".", overrideReminders:[{method:"popup",minutes:0}]};
+    if(calId(S.settings.targetCalendar)) input.calendarId=S.settings.targetCalendar;
+    try{ const ev=await call("create_event",input); evId=(ev&&ev.id)||""; }catch(e){}
+  }
+  await saveTask(id,{schedNudge:when, nudgeEventId:evId, nudgeCal:S.settings.targetCalendar});
+  const day=startOfDay(when)===startOfDay(Date.now())?"הערב":"מחר בערב";
+  toast(evId?`אזכיר לך ${day} ב־21:30 (התראה ביומן)`:`אזכיר לך ${day} ב־21:30 כשתפתח את האפליקציה`,5000,{label:"בטל",fn:undoLast});
+}
 function hostOf(u){ try{ return new URL(u).hostname.replace(/^www\./,""); }catch(e){ return "קישור"; } }
 function linksEditor(list){
   const arr=(Array.isArray(list)?list:[]).map(l=>({title:l.title||"",url:l.url||""}));
@@ -1326,7 +1345,12 @@ async function openSchedule(id, minutes, fresh){
         h("input",{type:"date",id:"s-jump","aria-label":"עבור לתאריך",style:{width:"auto",padding:"4px 6px"},onchange:e=>{ if(!e.target.value) return; st.cursor=startOfDay(new Date(e.target.value+"T12:00:00")); st.scrolled=false; nav(0); }})),
       label),
     chips, status, gridBox, legend, confirmBar,
-    fresh?h("div",{style:{display:"flex",justifyContent:"center"}},h("button",{class:"btn ghost",type:"button",onclick:()=>{ closeModal(); toast("המשימה נשמרה בלי זמן ביומן",5000,{label:"לדחות",fn:()=>openSnooze(id)}); }},"בלי זמן ביומן כרגע")):null
+    fresh?h("div",{class:"notice",style:{display:"grid",gap:"8px"}},
+      h("strong",null,"לא מתאים לתזמן עכשיו?"),
+      h("div",{style:{display:"flex",flexWrap:"wrap",gap:"6px"}},
+        Date.now()<eveningAt(0)-10*6e4?h("button",{class:"btn",type:"button",onclick:()=>remindToSchedule(id,eveningAt(0))},"תזכיר לי הערב ב־21:30"):null,
+        h("button",{class:"btn",type:"button",onclick:()=>remindToSchedule(id,eveningAt(1))},"תזכיר לי מחר ב־21:30"),
+        h("button",{class:"btn ghost",type:"button",onclick:()=>{ closeModal(); toast("המשימה נשמרה בלי זמן ביומן",5000,{label:"לדחות",fn:()=>openSnooze(id)}); }},"בלי תזכורת"))):null
   ],[], "wide");
   (()=>{ let p=null; gridBox.style.touchAction="pan-y";
     gridBox.addEventListener("pointerdown",e=>{ if(e.pointerType!=="mouse") p={x:e.clientX,y:e.clientY}; });
@@ -1350,7 +1374,9 @@ async function book(t, start, end, btn){
   try{
     const ev=(await call("create_event",input))||{};
     const fresh=S.tasks.get(t.id)||t;
-    await saveTask(t.id,{slots:[...slotsOf(fresh),{eventId:ev.id||"",calendarId:S.settings.targetCalendar,start,end,link:ev.htmlLink||"",outcome:null}]});
+    const extra={};
+    if(fresh.schedNudge){ extra.schedNudge=0; if(fresh.nudgeEventId){ delEvent({eventId:fresh.nudgeEventId,calendarId:fresh.nudgeCal||S.settings.targetCalendar}); extra.nudgeEventId=""; } }
+    await saveTask(t.id,{slots:[...slotsOf(fresh),{eventId:ev.id||"",calendarId:S.settings.targetCalendar,start,end,link:ev.htmlLink||"",outcome:null}],...extra});
     closeModal(); toast("נקבע ביומן: "+slotLabel(start,end));
   }catch(e){
     if(btn) btn.disabled=false;
@@ -1434,6 +1460,7 @@ function widgetSummary(){
     items.push({id:t.id,title:t.title,crumb:p?p.title:"",color:c?c.color:"#78837d",tag,kind}); };
   let pending=0;
   for(const t of open) for(const s of slotsOf(t)) if(!s.outcome && s.end<=now){ pending++; push(t,"לדווח","pending"); }
+  for(const t of needsScheduling()) push(t,"לתזמן","pending");
   const todays=[]; for(const t of open) for(const s of slotsOf(t)) if(!s.outcome && s.end>now && s.start<=dayEnd) todays.push({t,s});
   todays.sort((a,b)=>a.s.start-b.s.start).forEach(x=>push(x.t,"היום "+fmtT.format(x.s.start),"today"));
   const leaves=open.filter(t=>!hasOpenKids.has(t.id)).sort((a,b)=>(a.order||0)-(b.order||0));

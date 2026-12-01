@@ -3,7 +3,7 @@
  * נשמר בתוך Google Sheet. הנתונים בגיליון "docs", כל שורה היא מסמך JSON.
  * גרסה: ראה VERSION. לעדכון: מדביקים קוד חדש ← Deploy ← Manage deployments ← עריכה ← New version.
  */
-const VERSION = 2;
+const VERSION = 3;
 const TZ = 'Asia/Jerusalem';
 const SHEET = 'docs';
 
@@ -158,6 +158,7 @@ function cal_(tool, input) {
         start: { dateTime: rfc_(input.startTime), timeZone: TZ },
         end: { dateTime: rfc_(input.endTime), timeZone: TZ }
       };
+      if (Array.isArray(input.overrideReminders)) ev.reminders = { useDefault: false, overrides: input.overrideReminders };
       const r = Calendar.Events.insert(ev, calId);
       return { id: r.id, htmlLink: r.htmlLink };
     }
