@@ -3,7 +3,7 @@
  * נשמר בתוך Google Sheet. הנתונים בגיליון "docs", כל שורה היא מסמך JSON.
  * גרסה: ראה VERSION. לעדכון: מדביקים קוד חדש ← Deploy ← Manage deployments ← עריכה ← New version.
  */
-const VERSION = 3;
+const VERSION = 4;
 const TZ = 'Asia/Jerusalem';
 const SHEET = 'docs';
 
@@ -25,6 +25,7 @@ function resetToken() {
 function setup() {
   sheet_();
   Calendar.CalendarList.list({ maxResults: 1 });
+  mediaFolder_();
   Logger.log('מפתח גישה: ' + token_());
 }
 function token_() {
@@ -87,6 +88,8 @@ function handle_(p) {
       case 'write': return out_({ ok: true, results: write_(p.ops || []), ts: Date.now() });
       case 'cal': return out_({ ok: true, payload: cal_(p.tool, p.input || {}) });
       case 'widget': return out_({ ok: true, widget: widget_() });
+      case 'upload': return out_({ ok: true, file: upload_(p) });
+      case 'media': return out_({ ok: true, media: media_(p.id) });
       default: return out_({ ok: false, error: 'unknown op' });
     }
   } catch (err) {
@@ -128,6 +131,38 @@ function write_(ops) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ---------- media (photos, drawings, recordings) in a Drive folder ---------- */
+const MEDIA_MAX = 15 * 1024 * 1024;
+const MEDIA_TYPES = /^(image\/(jpeg|png|webp)|audio\/(webm|ogg|mp4|mpeg|aac|wav|x-m4a))(;.*)?$/;
+function mediaFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('MEDIA_FOLDER');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  const f = DriveApp.createFolder('מצפן משימות – קבצים');
+  props.setProperty('MEDIA_FOLDER', f.getId());
+  return f;
+}
+function upload_(p) {
+  const mime = String(p.mime || '');
+  if (!MEDIA_TYPES.test(mime)) throw new Error('סוג קובץ לא נתמך: ' + mime);
+  const bytes = Utilities.base64Decode(String(p.b64 || ''));
+  if (!bytes.length) throw new Error('קובץ ריק');
+  if (bytes.length > MEDIA_MAX) throw new Error('הקובץ גדול מדי');
+  const name = String(p.name || 'file').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80);
+  const file = mediaFolder_().createFile(Utilities.newBlob(bytes, mime.split(';')[0], name));
+  return { id: file.getId(), size: bytes.length };
+}
+function media_(id) {
+  const folderId = mediaFolder_().getId();
+  const file = DriveApp.getFileById(String(id || ''));
+  let inside = false;
+  const parents = file.getParents();
+  while (parents.hasNext()) { if (parents.next().getId() === folderId) { inside = true; break; } }
+  if (!inside) throw new Error('הקובץ לא נמצא');
+  const blob = file.getBlob();
+  return { mime: blob.getContentType(), b64: Utilities.base64Encode(blob.getBytes()) };
 }
 
 /* ---------- calendar (same shapes as the Claude connector) ---------- */

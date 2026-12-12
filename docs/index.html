@@ -241,6 +241,54 @@ input.chk{width:20px;height:20px;margin:3px 0 0;flex:none;accent-color:var(--acc
 .catline{display:flex;gap:8px;align-items:center}
 .catline input{flex:1;min-width:0}
 .btn.small{padding:4px 10px;font-size:.85rem}
+
+/* new task: note types */
+.cbar{display:flex;align-items:center;gap:4px;padding:4px 6px}
+.cbar .cph{flex:1;text-align:start;border:0;background:transparent;color:var(--muted);font-weight:600;font-size:1.02rem;padding:10px 6px;cursor:text}
+.ckinds{display:flex}
+.ckinds .icon svg{width:21px;height:21px}
+.seg.kinds{display:flex;width:100%;overflow-x:auto}
+.seg.kinds button{flex:1;display:inline-flex;gap:5px;align-items:center;justify-content:center;padding:7px 8px;white-space:nowrap}
+.ki svg{width:16px;height:16px;display:block}
+#n-title{font-weight:700;font-size:1.1rem}
+.ledr{display:grid;gap:0;position:relative}
+.lrow2{display:flex;align-items:center;gap:6px;padding:1px 0;padding-inline-start:calc(var(--d,0) * 28px);touch-action:pan-y;position:relative;transition:padding-inline-start .12s}
+.lrow2 input[type=text]{flex:1;min-width:0;border:0;border-bottom:1px solid transparent;border-radius:0;padding:7px 2px;background:transparent}
+.lrow2 input[type=text]:focus{border-bottom-color:var(--accent)}
+.lrow2 input[type=checkbox]{width:18px;height:18px;flex:none;margin:0;accent-color:var(--accent)}
+.lrow2.cdone input[type=text]{text-decoration:line-through;color:var(--muted)}
+.lrow2 .icon{opacity:.55;padding:4px}
+.lrow2.dragging{opacity:.35}
+.addrow{border:0;background:transparent;color:var(--muted);text-align:start;padding:8px 2px;font-weight:600;justify-self:start}
+.lhint{font-size:.8rem;color:var(--muted);margin:0}
+.padwrap{display:grid;gap:8px}
+.padtools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.padtools .sw{width:26px;height:26px}
+.pad{width:100%;aspect-ratio:10/7;touch-action:none;border:1px solid var(--line);border-radius:10px;background:#fff;display:block;cursor:crosshair}
+.photo .pprev{display:grid;gap:8px;justify-items:start}
+.photo img{max-width:100%;max-height:50vh;border-radius:10px;border:1px solid var(--line)}
+.rec{display:grid;gap:10px}
+.recrow{display:flex;align-items:center;gap:14px}
+.recbtn{border:0;border-radius:999px;padding:12px 20px;font-weight:700;background:var(--danger);color:#fff}
+.recbtn.on{animation:mzpulse 1.2s infinite}
+@keyframes mzpulse{50%{opacity:.55}}
+.rectime{font-variant-numeric:tabular-nums;font-size:1.25rem;font-weight:700}
+.rec audio{width:100%}
+.atts{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0;align-items:center}
+.atts img.att{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:zoom-in}
+.atts.big img.att{width:120px;height:120px}
+.ck .atts{flex-basis:100%;padding-inline-start:26px;margin:2px 0}
+.attw{display:inline-flex;align-items:center;gap:2px}
+.achip{border:0;cursor:pointer;font-weight:700;font-size:.82rem;padding:3px 10px}
+.fab{position:fixed;bottom:22px;inset-inline-end:18px;z-index:15;width:58px;height:58px;border-radius:18px;border:0;background:var(--accent);color:var(--accent-ink);box-shadow:0 4px 14px rgba(0,0,0,.28);display:grid;place-items:center}
+.fab[hidden]{display:none}
+.fab svg{width:28px;height:28px}
+.fabmenu{position:fixed;bottom:90px;inset-inline-end:18px;z-index:16;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 28px rgba(0,0,0,.28);padding:8px;display:grid;min-width:220px}
+.fabmenu[hidden]{display:none}
+.fabmenu button{display:flex;gap:16px;align-items:center;border:0;background:transparent;padding:12px 14px;font-size:1.05rem;font-weight:600;border-radius:10px;text-align:start}
+.fabmenu button:hover{background:var(--soft)}
+.fabmenu svg{width:22px;height:22px}
+.imgview{max-width:100%;max-height:75vh;border-radius:10px;background:#fff;justify-self:center}
 /* swipe */
 [data-swipe-id]{touch-action:pan-y}
 .swiping{transition:none!important;position:relative;z-index:2}
@@ -383,7 +431,7 @@ function createTask(data){
   const ref=S.col.doc(); const now=Date.now();
   rec("t:"+ref.id, "הוספה: "+data.title, null);
   const doc={ title:data.title, notes:data.notes||"", parentId:data.parentId||null, urgent:!!data.urgent, important:!!data.important,
-    category:data.category||"", estimate:data.estimate||S.settings.defaultEstimate, deadline:data.deadline||"", status:"open",
+    category:data.category||"", estimate:data.estimate||S.settings.defaultEstimate, deadline:data.deadline||"", status:data.status==="done"?"done":"open", ...(data.status==="done"?{doneAt:now}:{}), ...(Array.isArray(data.attachments)&&data.attachments.length?{attachments:data.attachments}:{}),
     slots:[], postponeCount:0, createdAt:now, touchedAt:now, order:data.order||now };
   return writeDoc(ref.id, ()=>ref.set(doc)).then(()=>ref.id);
 }
@@ -490,9 +538,11 @@ function render(){
   const v={tree:()=>S.layout==="list"?viewTree():viewKeep(), matrix:viewMatrix, backlog:viewBacklog, checkin:viewCheckin, links:viewLinks, settings:viewSettings}[S.view]||viewTree;
   parts.push(v());
   const act=document.activeElement && app.contains(document.activeElement) ? document.activeElement.id : null;
-  const keep=act ? document.getElementById(act).value : null;
+  const ae=act?document.getElementById(act):null, keep=ae ? ae.value : null;
+  let sel=null; try{ if(ae && ae.selectionStart!=null) sel=[ae.selectionStart,ae.selectionEnd]; }catch(e){}
   app.replaceChildren(...parts);
-  if(act){ const el=document.getElementById(act); if(el){ if(keep!=null && (el.tagName==="INPUT"&&el.type==="text" || el.tagName==="TEXTAREA")) el.value=keep; el.focus(); } }
+  if(act){ const el=document.getElementById(act); if(el){ if(keep!=null && (el.tagName==="INPUT"&&el.type==="text" || el.tagName==="TEXTAREA") && el.value!==keep) el.value=keep; el.focus(); if(sel) try{ el.setSelectionRange(sel[0],sel[1]); }catch(e){} } }
+  const fb=document.getElementById("fab"); if(fb) fb.hidden=S.view!=="tree";
 }
 
 function catSelect(value, onchange, id){
@@ -590,29 +640,401 @@ async function createLines(items, rootId, props, onStep){
   }
   return n;
 }
-function composer(){
-  const title=h("input",{type:"text",id:"c-title",placeholder:"משימה חדשה…","aria-label":"משימה חדשה",autocomplete:"off"});
-  const items=h("textarea",{id:"c-items",placeholder:"תתי־משימות, אחת בכל שורה.\nרווח בתחילת שורה = רמה נוספת."});
-  const tog=(k,cls,label)=>h("button",{class:"tog "+cls,type:"button","aria-pressed":String(S.quick[k]),onclick:e=>{S.quick[k]=!S.quick[k]; e.currentTarget.setAttribute("aria-pressed",String(S.quick[k]));}},label);
-  const cat=catSelect(S.quick.cat || (S.catFilter&&S.catFilter!=="_none"?S.catFilter:""), v=>S.quick.cat=v, "c-cat");
-  const extra=h("div",{style:{display:S.compOpen?"grid":"none",gap:"8px"}}, items,
-    h("div",{class:"cfoot"}, tog("important","imp","חשוב"), tog("urgent","urg","דחוף"), cat,
-      h("div",{class:"sp"}, h("button",{class:"btn ghost small",type:"button",onclick:openPaste},"הדבקה מ־Keep"),
-        h("button",{class:"btn ghost",type:"button",onclick:()=>{S.compOpen=false; render();}},"סגור"),
-        h("button",{class:"btn primary",type:"button",onclick:e=>go(e.currentTarget)},"הוסף"))));
-  title.addEventListener("focus",()=>{ if(!S.compOpen){ S.compOpen=true; extra.style.display="grid"; } });
-  title.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); if(items.value.trim()) items.focus(); else go(); }});
-  async function go(btn){
-    const v=title.value.trim(); if(!v) return;
-    if(btn) btn.disabled=true;
-    const lines=parsePaste(items.value); const props={urgent:S.quick.urgent, important:S.quick.important, category:cat.value==="__new"?"":cat.value};
-    title.value=""; items.value="";
-    try{ const id=await createTask({...props,title:v}); if(lines.length) await createLines(lines,id,props); autoSched(id,false); }catch(e){}
-    if(btn) btn.disabled=false;
-    const t=document.getElementById("c-title"); if(t) t.focus();
-  }
-  return h("div",{class:"composer"}, title, extra);
+/* ---------- new task: Keep-style note types (list, text, recording, drawing, photo) ---------- */
+const MEDIA=()=>(window.MZ&&window.MZ.media)||null;
+const svgI=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>';
+const KIND_ICON={
+  list:svgI('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12l3 3 5-6"/>'),
+  text:svgI('<path d="M4 6h16M4 10h16M4 14h16M4 18h10"/>'),
+  audio:svgI('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+  draw:svgI('<path d="M4 20l4-1 11-11-3-3L5 16l-1 4z"/><path d="M14 6l3 3"/>'),
+  photo:svgI('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>')
+};
+const KINDS=[["list","רשימה"],["text","טקסט"],["audio","הקלטה"],["draw","ציור"],["photo","תמונה"]];
+const DEF_TITLE={audio:"הקלטה",draw:"ציור",photo:"תמונה"};
+const kindsAvail=()=>KINDS.filter(([k])=>!(k in DEF_TITLE) || MEDIA());
+const isEnter=e=>!e.isComposing && (e.key==="Enter"||e.keyCode===13);
+const isBack=e=>e.key==="Backspace"||e.keyCode===8;
+function newDraft(mode){ return {mode:mode||"list", title:"", text:"", rows:[{t:"",d:0,c:false}], ed:{}}; }
+S.draft=newDraft();
+function draftEmpty(D){ return !D.title.trim() && !D.text.trim() && !D.rows.some(r=>r.t.trim()) && !Object.values(D.ed).some(e=>e&&e.has()); }
+const maxRowDepth=()=>Math.max(0,(S.settings.maxDepth||3)-2);
+function normRows(rows){
+  const mx=maxRowDepth();
+  rows.forEach((r,i)=>{ r.d=Math.max(0,Math.min(r.d, i?rows[i-1].d+1:0, mx)); });
+  return rows;
 }
+function blockEnd(rows,i){ let j=i+1; while(j<rows.length && rows[j].d>rows[i].d) j++; return j; }
+function shiftBlock(rows,i,dir){
+  const r=rows[i], j=blockEnd(rows,i), nd=r.d+dir;
+  if(nd<0) return false;
+  if(dir>0){ if(i===0 || nd>rows[i-1].d+1) return false; }
+  let deep=0; for(let k=i;k<j;k++) deep=Math.max(deep,rows[k].d-r.d);
+  if(nd+deep>maxRowDepth()) return false;
+  for(let k=i;k<j;k++) rows[k].d+=dir;
+  return true;
+}
+
+/* the bar at the top of the list */
+function composer(){
+  const has=!draftEmpty(S.draft);
+  return h("div",{class:"composer cbar"},
+    h("button",{class:"cph",type:"button",onclick:()=>openComposer()}, has?"המשך את הטיוטה…":"משימה חדשה…"),
+    h("div",{class:"ckinds"}, kindsAvail().filter(([k])=>k!=="list").map(([k,l])=>h("button",{class:"icon",type:"button","aria-label":l,title:l,html:KIND_ICON[k],onclick:()=>openComposer(k)}))));
+}
+
+/* floating + button with the note-type menu (like Keep) */
+const fabMenu=h("div",{class:"fabmenu",id:"fabmenu",role:"menu",hidden:true});
+const fabBtn=h("button",{class:"fab",id:"fab",type:"button","aria-label":"משימה חדשה","aria-expanded":"false","aria-controls":"fabmenu",html:ICONS.plus,onclick:()=>fabIsOpen()?closeFab():openFab()});
+function fabIsOpen(){ return !fabMenu.hidden; }
+function openFab(){
+  fabMenu.replaceChildren(...kindsAvail().map(([k,l])=>h("button",{type:"button",role:"menuitem",onclick:()=>{ closeFab(); openComposer(k); }},h("span",{class:"ki",html:KIND_ICON[k]}),l)));
+  fabMenu.hidden=false; fabBtn.setAttribute("aria-expanded","true");
+}
+function closeFab(){ fabMenu.hidden=true; fabBtn.setAttribute("aria-expanded","false"); }
+document.body.append(fabMenu, fabBtn);
+document.addEventListener("pointerdown",e=>{ if(fabIsOpen() && !fabMenu.contains(e.target) && !fabBtn.contains(e.target)) closeFab(); },true);
+
+function switchMode(D,k){
+  if(D.mode===k) return;
+  if(D.mode==="list" && k==="text" && !D.text.trim()) D.text=D.rows.filter(r=>r.t.trim()).map(r=>"  ".repeat(r.d)+r.t.trim()).join("\n");
+  if(D.mode==="text" && k==="list" && !D.rows.some(r=>r.t.trim()) && D.text.trim()){
+    const it=parsePaste(D.text); if(it.length) D.rows=normRows(it.map(x=>({t:x.title,d:x.depth,c:false})));
+  }
+  for(const e of Object.values(D.ed)) if(e && e.pause) e.pause();
+  D.mode=k;
+}
+function editorFor(D){
+  if(D.mode==="list") return listEditor(D);
+  if(D.mode==="text"){
+    const ta=h("textarea",{id:"n-text",placeholder:"פרטים…","aria-label":"פרטים",style:{minHeight:"170px"},oninput:e=>D.text=e.target.value});
+    ta.value=D.text; return ta;
+  }
+  const k=D.mode;
+  if(!D.ed[k]) D.ed[k]= k==="draw"?drawPad(): k==="photo"?photoPicker(): audioRec();
+  return D.ed[k].el;
+}
+function openComposer(mode){
+  closeFab();
+  const D=S.draft;
+  if(mode) switchMode(D,mode);
+  const title=h("input",{type:"text",id:"n-title",placeholder:"כותרת",autocomplete:"off","aria-label":"כותרת",enterkeyhint:"next",oninput:e=>D.title=e.target.value});
+  title.value=D.title;
+  const seg=h("div",{class:"seg kinds",role:"group","aria-label":"סוג המשימה"});
+  const body=h("div",{class:"nbody"});
+  const tog=(k,cls,label)=>h("button",{class:"tog "+cls,type:"button","aria-pressed":String(S.quick[k]),onclick:e=>{S.quick[k]=!S.quick[k]; e.currentTarget.setAttribute("aria-pressed",String(S.quick[k]));}},label);
+  const cat=catSelect(S.quick.cat || (S.catFilter&&S.catFilter!=="_none"?S.catFilter:""), v=>S.quick.cat=v, "n-cat");
+  S.quick.cat=cat.value==="__new"?"":cat.value;
+  const drawBody=focus=>{
+    seg.replaceChildren(...kindsAvail().map(([k,l])=>h("button",{type:"button","aria-pressed":String(D.mode===k),onclick:()=>{ switchMode(D,k); drawBody(true); if(k==="photo" && !D.ed.photo.has()) D.ed.photo.open(); }},h("span",{class:"ki",html:KIND_ICON[k]}),l)));
+    body.replaceChildren(editorFor(D));
+    if(focus){ const f=body.querySelector("input[type=text],textarea"); if(f) setTimeout(()=>f.focus(),20); }
+  };
+  title.addEventListener("keydown",e=>{ if(isEnter(e)){ e.preventDefault(); const f=body.querySelector("input[type=text],textarea"); if(f) f.focus(); } });
+  const addBtn=h("button",{class:"btn primary",type:"button",onclick:e=>submitDraft(e.currentTarget)},"הוסף");
+  modal("משימה חדשה",[seg,title,body,h("div",{class:"toggles"},tog("important","imp","חשוב"),tog("urgent","urg","דחוף"),cat)],
+    [addBtn, h("button",{class:"btn",type:"button",onclick:closeModal},"סגור"),
+     h("button",{class:"btn ghost small",type:"button",onclick:()=>{ closeModal(); openPaste(); }},"הדבקה מ־Keep"),
+     h("button",{class:"btn ghost small",type:"button",onclick:()=>{ for(const e of Object.values(D.ed)) if(e&&e.pause) e.pause(); S.draft=newDraft(); closeModal(); toast("הטיוטה נמחקה"); }},"מחק טיוטה")]);
+  S.modalCleanup=()=>{ for(const e of Object.values(D.ed)) if(e && e.pause) e.pause(); render(); };
+  drawBody(false);
+  if(D.mode==="photo" && !D.ed.photo.has()) D.ed.photo.open();
+}
+
+/* list editor: Enter = new item, swipe/drag sideways or Tab = level, ⠿ = drag up/down */
+function listEditor(D){
+  const box=h("div",{class:"ledr"});
+  const hint=h("p",{class:"lhint"},"החלק פריט שמאלה כדי להפוך אותו לתת־משימה, וימינה כדי להחזיר אותו. גרור את ⠿ כדי להזיז למעלה או למטה.");
+  const draw=(fi,caret)=>{
+    normRows(D.rows);
+    box.replaceChildren(...D.rows.map((r,i)=>row(r,i)),
+      h("button",{class:"addrow",type:"button",onclick:()=>{ const last=D.rows[D.rows.length-1]; D.rows.push({t:"",d:last?last.d:0,c:false}); draw(D.rows.length-1); }},"+ פריט ברשימה"));
+    if(fi!=null){ const el=box.querySelector(`[data-i="${fi}"] input[type=text]`); if(el){ el.focus(); const p=caret==null?el.value.length:caret; try{ el.setSelectionRange(p,p); }catch(e){} } }
+  };
+  const row=(r,i)=>{
+    const inp=h("input",{type:"text",value:r.t,placeholder:"פריט ברשימה",autocomplete:"off",enterkeyhint:"next","aria-label":"פריט "+(i+1)+(r.d?", רמה "+(r.d+1):"")});
+    inp.addEventListener("input",()=>{ r.t=inp.value; });
+    inp.addEventListener("keydown",e=>{
+      if(isEnter(e)){ e.preventDefault(); const p=inp.selectionStart??r.t.length; const rest=r.t.slice(p); r.t=r.t.slice(0,p); D.rows.splice(i+1,0,{t:rest,d:r.d,c:false}); draw(i+1,0); }
+      else if(isBack(e) && inp.selectionStart===0 && inp.selectionEnd===0){
+        if(r.d>0){ e.preventDefault(); shiftBlock(D.rows,i,-1); draw(i,0); }
+        else if(i>0){ e.preventDefault(); const prev=D.rows[i-1], p=prev.t.length; prev.t+=r.t; D.rows.splice(i,1); draw(i-1,p); }
+      }
+      else if(e.key==="Tab"){ e.preventDefault(); if(shiftBlock(D.rows,i,e.shiftKey?-1:1)) draw(i,inp.selectionStart); }
+      else if(e.key==="ArrowUp" && i>0){ e.preventDefault(); draw(i-1); }
+      else if(e.key==="ArrowDown" && i<D.rows.length-1){ e.preventDefault(); draw(i+1); }
+    });
+    const el=h("div",{class:"lrow2"+(r.c?" cdone":""),"data-i":String(i),"--d":r.d,onpointerdown:e=>rowGesture(e,i)},
+      h("span",{class:"grip",role:"button","aria-label":"גרור כדי להזיז או לשנות רמה",title:"גרור: למעלה/למטה להזזה, ימינה/שמאלה לשינוי רמה"},"⠿"),
+      h("input",{type:"checkbox",checked:r.c,"aria-label":"סמן כבוצע",onchange:e=>{ r.c=e.target.checked; el.classList.toggle("cdone",r.c); }}),
+      inp,
+      icon("x","הסר פריט",()=>{ D.rows.splice(i,1); if(!D.rows.length) D.rows.push({t:"",d:0,c:false}); draw(Math.max(0,i-1)); }));
+    return el;
+  };
+  function rowGesture(e,i){
+    const rowEl=e.currentTarget, onGrip=!!e.target.closest(".grip");
+    if(e.target.closest("button,input[type=checkbox]")) return;
+    if(e.pointerType==="mouse" && !onGrip) return;
+    if(e.button>0) return;
+    if(onGrip) e.preventDefault();
+    const pid=e.pointerId, x0=e.clientX, y0=e.clientY, rtl=getComputedStyle(box).direction==="rtl";
+    const els=[...box.querySelectorAll(".lrow2")], end=blockEnd(D.rows,i), blk=els.slice(i,end), rest=els.filter((_,k)=>k<i||k>=end);
+    let mode=null, preview=null, ins=null; const line=h("div",{class:"dropline"});
+    const move=ev=>{
+      if(ev.pointerId!==pid) return;
+      const dx=ev.clientX-x0, dy=ev.clientY-y0;
+      if(!mode){
+        if(Math.abs(dx)>16 && Math.abs(dx)>Math.abs(dy)*1.3) mode="h";
+        else if(onGrip && Math.abs(dy)>8) mode="v";
+        else if(Math.abs(dy)>14){ stop(); return; }
+        if(!mode) return;
+        try{ rowEl.setPointerCapture(pid); }catch(_){}
+        if(mode==="v"){ blk.forEach(r=>r.classList.add("dragging")); box.append(line); }
+      }
+      ev.preventDefault();
+      if(mode==="h"){
+        const want=Math.round((rtl?-dx:dx)/30), dir=Math.sign(want);
+        const rows=D.rows.map(r=>({...r}));
+        for(let s=0;s<Math.abs(want);s++) if(!shiftBlock(rows,i,dir)) break;
+        preview=rows; blk.forEach((r,k)=>r.style.setProperty("--d",rows[i+k].d));
+      } else {
+        let j=rest.findIndex(r=>{ const b=r.getBoundingClientRect(); return ev.clientY<b.top+b.height/2; }); if(j<0) j=rest.length;
+        ins=j;
+        const bb=box.getBoundingClientRect(), ref=rest[j]||rest[j-1];
+        const y=ref?(rest[j]?ref.getBoundingClientRect().top:ref.getBoundingClientRect().bottom):bb.top;
+        line.style.display="block"; line.style.top=(y-bb.top-1)+"px"; line.style.insetInlineStart="0px";
+      }
+    };
+    const up=ev=>{
+      if(ev.pointerId!==pid) return;
+      const m=mode; stop();
+      if(ev.type==="pointercancel"){ draw(); return; }
+      if(m==="h" && preview){ D.rows=preview; draw(); }
+      else if(m==="v" && ins!=null){ const b=D.rows.splice(i,end-i); D.rows.splice(ins,0,...b); draw(); }
+    };
+    function stop(){
+      document.removeEventListener("pointermove",move,true); document.removeEventListener("pointerup",up,true); document.removeEventListener("pointercancel",up,true);
+      line.remove(); blk.forEach(r=>r.classList.remove("dragging"));
+    }
+    document.addEventListener("pointermove",move,{capture:true,passive:false});
+    document.addEventListener("pointerup",up,true); document.addEventListener("pointercancel",up,true);
+  }
+  draw();
+  return h("div",{style:{display:"grid",gap:"4px"}},box,hint);
+}
+
+/* drawing */
+function drawPad(){
+  const W=1000,H=700, COLORS=["#1b2520","#c2410c","#2463a6","#2f6b4f","#a86d12"];
+  const cv=h("canvas",{class:"pad",width:W,height:H,"aria-label":"משטח ציור"});
+  const ctx=cv.getContext("2d"), strokes=[]; let cur=null, color=COLORS[0], size=6, erase=false;
+  const line=(s,a,b)=>{ ctx.lineCap="round"; ctx.lineJoin="round"; ctx.strokeStyle=s.erase?"#ffffff":s.c; ctx.lineWidth=s.w; ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0]+(a===b?.1:0),b[1]); ctx.stroke(); };
+  const paint=()=>{ ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,W,H); for(const s of strokes) s.p.forEach((pt,k)=>line(s,k?s.p[k-1]:pt,pt)); };
+  const pos=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]; };
+  cv.addEventListener("pointerdown",e=>{ e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){} cur={c:color,w:erase?size*5:size,erase,p:[pos(e)]}; strokes.push(cur); line(cur,cur.p[0],cur.p[0]); });
+  cv.addEventListener("pointermove",e=>{ if(!cur) return; const p=pos(e); line(cur,cur.p[cur.p.length-1],p); cur.p.push(p); });
+  const done=()=>{ cur=null; }; cv.addEventListener("pointerup",done); cv.addEventListener("pointercancel",done);
+  const tools=h("div",{class:"padtools"});
+  const drawTools=()=>tools.replaceChildren(
+    ...COLORS.map(c=>h("button",{class:"sw",type:"button","--cc":c,"aria-label":"צבע","aria-pressed":String(!erase&&color===c),onclick:()=>{ color=c; erase=false; drawTools(); }})),
+    h("button",{class:"tog",type:"button","aria-pressed":String(size>6),onclick:()=>{ size=size>6?6:14; drawTools(); }},"קו עבה"),
+    h("button",{class:"tog",type:"button","aria-pressed":String(erase),onclick:()=>{ erase=!erase; drawTools(); }},"מחק"),
+    h("button",{class:"btn ghost small",type:"button",onclick:()=>{ strokes.pop(); paint(); }},"↶ צעד אחורה"),
+    h("button",{class:"btn ghost small",type:"button",onclick:()=>{ strokes.length=0; paint(); }},"נקה"));
+  drawTools(); paint();
+  return {el:h("div",{class:"padwrap"},tools,cv), kind:"draw", ext:"png", has:()=>strokes.length>0,
+    blob:()=>new Promise(res=>cv.toBlob(res,"image/png"))};
+}
+
+/* photo */
+async function shrinkImage(file, max=1600){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url; });
+    const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)), w=Math.round(img.naturalWidth*s), hh=Math.round(img.naturalHeight*s);
+    const c=document.createElement("canvas"); c.width=w; c.height=hh;
+    const x=c.getContext("2d"); x.fillStyle="#ffffff"; x.fillRect(0,0,w,hh); x.drawImage(img,0,0,w,hh);
+    return await new Promise(res=>c.toBlob(res,"image/jpeg",0.82));
+  } finally { URL.revokeObjectURL(url); }
+}
+function photoPicker(){
+  let blob=null, url=null;
+  const msg=h("div",{class:"small muted"});
+  const inp=h("input",{type:"file",accept:"image/*",style:{display:"none"},"aria-label":"בחר תמונה",onchange:async e=>{
+    const f=e.target.files&&e.target.files[0]; inp.value=""; if(!f) return;
+    msg.textContent="מכין את התמונה…";
+    try{ blob=await shrinkImage(f); if(url) URL.revokeObjectURL(url); url=URL.createObjectURL(blob); msg.textContent=""; show(); }
+    catch(err){ msg.textContent="לא הצלחתי לקרוא את התמונה. נסה תמונה אחרת."; }
+  }});
+  const prev=h("div",{class:"pprev"});
+  const show=()=>prev.replaceChildren(...(blob
+    ? [h("img",{src:url,alt:"התמונה שנבחרה"}), h("button",{class:"btn ghost small",type:"button",onclick:()=>inp.click()},"החלף תמונה")]
+    : [h("button",{class:"btn",type:"button",onclick:()=>inp.click()},"בחר תמונה")]));
+  show();
+  return {el:h("div",{class:"photo"},inp,prev,msg), kind:"photo", ext:"jpg", has:()=>!!blob, blob:async()=>blob, open:()=>inp.click()};
+}
+
+/* recording */
+function micMsg(e){
+  if(window.MZ && window.MZ.isApp) return "אין גישה למיקרופון. צריך את גרסת האפליקציה החדשה (הגדרות ← בדוק עדכונים) ולאשר גישה למיקרופון כשהיא מבקשת.";
+  if(e && e.name==="NotAllowedError") return "הגישה למיקרופון נחסמה. אשר אותה בדפדפן ונסה שוב.";
+  return "המכשיר או הדפדפן לא מאפשרים הקלטה כאן.";
+}
+function audioRec(){
+  let rec=null, stream=null, chunks=[], blob=null, url=null, t0=0, timer=null, dur=0, stopWait=null;
+  const fmt=s=>Math.floor(s/60)+":"+pad(Math.floor(s%60));
+  const btn=h("button",{class:"recbtn",type:"button"}), time=h("span",{class:"rectime"},"0:00"), prev=h("div"), msg=h("div",{class:"small err"});
+  const ui=()=>{ btn.textContent=rec?"■ עצור":(blob?"● הקלט מחדש":"● התחל הקלטה"); btn.classList.toggle("on",!!rec);
+    prev.replaceChildren(...(blob&&!rec?[h("audio",{controls:true,src:url})]:[])); };
+  async function start(){
+    msg.textContent="";
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){ msg.textContent=micMsg(); return; }
+    try{ stream=await navigator.mediaDevices.getUserMedia({audio:true}); }catch(e){ msg.textContent=micMsg(e); return; }
+    const mt=["audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus","audio/mp4"].find(m=>MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m))||"";
+    try{ rec=new MediaRecorder(stream, mt?{mimeType:mt,audioBitsPerSecond:32000}:undefined); }catch(e){ stream.getTracks().forEach(t=>t.stop()); msg.textContent=micMsg(e); return; }
+    chunks=[];
+    rec.ondataavailable=e=>{ if(e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop=()=>{
+      blob=new Blob(chunks,{type:((rec&&rec.mimeType)||mt||"audio/webm").split(";")[0]});
+      if(url) URL.revokeObjectURL(url); url=URL.createObjectURL(blob);
+      stream.getTracks().forEach(t=>t.stop()); rec=null; clearInterval(timer); ui();
+      if(stopWait){ const f=stopWait; stopWait=null; f(); }
+    };
+    rec.start(1000); t0=Date.now(); dur=0; time.textContent="0:00";
+    timer=setInterval(()=>{ dur=(Date.now()-t0)/1000; time.textContent=fmt(dur); if(dur>=600) stop(); },250);
+    ui();
+  }
+  function stop(){ if(rec && rec.state!=="inactive") rec.stop(); }
+  btn.onclick=()=>rec?stop():start();
+  ui();
+  return {el:h("div",{class:"rec"},h("div",{class:"recrow"},btn,time),prev,msg), kind:"audio", ext:"webm", has:()=>!!blob||!!rec,
+    dur:()=>Math.round(dur), pause:stop,
+    blob:()=>rec?new Promise(r=>{ stopWait=()=>r(blob); stop(); }):Promise.resolve(blob)};
+}
+
+/* save the draft as a task (with subtasks or an attachment) */
+async function createRows(rows, rootId, props){
+  const stack=[rootId], base=Date.now();
+  for(const [k,r] of rows.entries()){
+    const d=Math.min(r.d+1, stack.length); stack.length=d;
+    stack[d]=await createTask({...props, title:r.t, parentId:stack[d-1], order:base+k, status:r.c?"done":"open"});
+  }
+}
+async function uploadMedia(ed, name){
+  const M=MEDIA(); if(!M) throw {message:"שמירת קבצים זמינה רק באפליקציה."};
+  const b=await ed.blob(); if(!b || !b.size) throw {message:"אין מה לשמור."};
+  const f=await M.upload(b, name+"."+ed.ext);
+  mediaPut(f.id,b);
+  return {id:f.id, kind:ed.kind, mime:b.type, at:Date.now(), ...(ed.kind==="audio"?{dur:ed.dur()}:{})};
+}
+async function submitDraft(btn){
+  const D=S.draft;
+  const props={urgent:!!S.quick.urgent, important:!!S.quick.important, category:(S.quick.cat&&S.quick.cat!=="__new")?S.quick.cat:""};
+  let title=D.title.trim(), notes="", rows=[], ed=null;
+  if(D.mode==="list"){
+    rows=normRows(D.rows.map(r=>({...r,t:r.t.trim()})).filter(r=>r.t));
+    if(!title){ if(!rows.length){ toast("כתוב כותרת או פריט ברשימה."); return; } title=rows.shift().t; rows.forEach(r=>r.d=Math.max(0,r.d-1)); normRows(rows); }
+  } else if(D.mode==="text"){
+    notes=D.text.trim();
+    if(!title){ if(!notes){ toast("כתוב כותרת או טקסט."); return; } const ls=notes.split("\n"); title=ls.shift().trim().slice(0,140); notes=ls.join("\n").trim(); }
+  } else {
+    ed=D.ed[D.mode];
+    if(!ed || !ed.has()){ toast(D.mode==="audio"?"עוד לא הקלטת.":D.mode==="draw"?"עוד לא ציירת.":"עוד לא בחרת תמונה."); return; }
+    if(!title) title=DEF_TITLE[D.mode];
+  }
+  btn.disabled=true;
+  try{
+    let att=null;
+    if(ed){ btn.textContent="מעלה…"; att=[await uploadMedia(ed,title)]; }
+    const id=await createTask({...props, title, notes, attachments:att});
+    if(rows.length) await createRows(rows,id,props);
+    S.draft=newDraft();
+    closeModal();
+    toast("נוספה: "+title,4500,{label:"בטל",fn:undoLast});
+    autoSched(id,false);
+  }catch(e){
+    btn.disabled=false; btn.textContent="הוסף";
+    toast((e&&e.message)||"השמירה לא הצליחה. הטיוטה נשמרה, נסה שוב.",6000);
+  }
+}
+
+/* attachments: cache, thumbnails, playback */
+const mediaDB=(()=>{ let p=null;
+  const open=()=>p||(p=new Promise((res,rej)=>{ const r=indexedDB.open("mz-media",1); r.onupgradeneeded=()=>r.result.createObjectStore("m"); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }));
+  return {
+    async get(k){ try{ const db=await open(); return await new Promise(res=>{ const q=db.transaction("m").objectStore("m").get(k); q.onsuccess=()=>res(q.result||null); q.onerror=()=>res(null); }); }catch(e){ return null; } },
+    async put(k,v){ try{ const db=await open(); db.transaction("m","readwrite").objectStore("m").put(v,k); }catch(e){} }
+  }; })();
+const mediaURLs=new Map();
+function mediaPut(id,blob){ mediaDB.put(id,blob); mediaURLs.set(id,Promise.resolve(URL.createObjectURL(blob))); }
+function mediaURL(id){
+  if(mediaURLs.has(id)) return mediaURLs.get(id);
+  const p=(async()=>{ let b=await mediaDB.get(id); if(!b){ const M=MEDIA(); if(!M) throw new Error("no media"); b=await M.get(id); mediaDB.put(id,b); } return URL.createObjectURL(b); })();
+  mediaURLs.set(id,p); p.catch(()=>mediaURLs.delete(id));
+  return p;
+}
+const player=new Audio(); let playingId=null;
+player.addEventListener("ended",()=>{ playingId=null; syncChips(); });
+player.addEventListener("pause",()=>{ playingId=null; syncChips(); });
+const fmtDur=s=>Math.floor(s/60)+":"+pad(Math.floor(s%60));
+function chipText(x){ return (playingId===x.id?"■ עצור":"▶ הקלטה")+(x.dur?" "+fmtDur(x.dur):""); }
+function syncChips(){ document.querySelectorAll("[data-aid]").forEach(b=>{ const x=JSON.parse(b.dataset.ax); b.textContent=chipText(x); }); }
+function audioChip(x){
+  const b=h("button",{class:"chip achip",type:"button","data-aid":x.id,"data-ax":JSON.stringify({id:x.id,dur:x.dur||0}),onclick:async e=>{
+    e.stopPropagation();
+    if(playingId===x.id){ player.pause(); return; }
+    b.textContent="טוען…";
+    try{ const u=await mediaURL(x.id); player.src=u; await player.play(); playingId=x.id; syncChips(); }
+    catch(err){ playingId=null; syncChips(); toast("לא הצלחתי לנגן את ההקלטה."); }
+  }}, chipText(x));
+  return b;
+}
+function imgThumb(x){
+  const img=h("img",{class:"att",alt:x.kind==="draw"?"ציור":"תמונה",onclick:e=>{ e.stopPropagation(); viewImage(x); }});
+  mediaURL(x.id).then(u=>{ img.src=u; }).catch(()=>{ img.replaceWith(h("span",{class:"chip warn"},(x.kind==="draw"?"ציור":"תמונה")+" לא נטען")); });
+  return img;
+}
+function attsOf(t){ return (Array.isArray(t.attachments)?t.attachments:[]).filter(x=>x && x.id); }
+function attView(t, big){
+  const a=attsOf(t); if(!a.length) return null;
+  return h("div",{class:"atts"+(big?" big":"")}, a.map(x=>x.kind==="audio"?audioChip(x):imgThumb(x)));
+}
+function viewImage(x){
+  const img=h("img",{class:"imgview",alt:x.kind==="draw"?"ציור":"תמונה"});
+  mediaURL(x.id).then(u=>img.src=u).catch(()=>{});
+  modal(x.kind==="draw"?"ציור":"תמונה",[img],[h("button",{class:"btn",type:"button",onclick:closeModal},"סגור")]);
+}
+function attEditor(t, beforeLeave){
+  if(!MEDIA() && !attsOf(t).length) return null;
+  const box=h("div",{class:"f"});
+  const draw=()=>{
+    const cur=S.tasks.get(t.id)||t, a=attsOf(cur);
+    box.replaceChildren(h("span",null,"קבצים"),
+      a.length?h("div",{class:"atts big"}, a.map(x=>h("span",{class:"attw"}, x.kind==="audio"?audioChip(x):imgThumb(x),
+        icon("x","הסר",()=>{ saveTask(t.id,{attachments:a.filter(y=>y.id!==x.id)}).then(draw).catch(()=>{}); })))):null,
+      MEDIA()?h("div",{class:"toggles"}, ["photo","draw","audio"].map(k=>h("button",{class:"btn ghost small",type:"button",onclick:()=>{ if(beforeLeave) beforeLeave(); addMedia(t.id,k); }},"+ "+DEF_TITLE[k]))):null);
+  };
+  draw();
+  return box;
+}
+function addMedia(id,k){
+  const ed=k==="draw"?drawPad():k==="photo"?photoPicker():audioRec();
+  const save=async btn=>{
+    if(!ed.has()){ toast("אין מה לשמור."); return; }
+    btn.disabled=true; btn.textContent="מעלה…";
+    try{
+      const a=await uploadMedia(ed, DEF_TITLE[k]);
+      const t=S.tasks.get(id);
+      await saveTask(id,{attachments:[...(t?attsOf(t):[]),a]});
+      closeModal(); openEdit(id);
+    }catch(e){ btn.disabled=false; btn.textContent="שמור"; toast((e&&e.message)||"ההעלאה לא הצליחה.",6000); }
+  };
+  modal("הוספת "+DEF_TITLE[k],[ed.el],[h("button",{class:"btn primary",type:"button",onclick:e=>save(e.currentTarget)},"שמור"),
+    h("button",{class:"btn",type:"button",onclick:()=>{ closeModal(); openEdit(id); }},"ביטול")]);
+  S.modalCleanup=()=>{ if(ed.pause) ed.pause(); };
+  if(k==="photo") ed.open();
+}
+
 /* ---------- undo ---------- */
 const U={stack:[], redo:[], gen:0, running:false, dead:new Set()};
 ["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{ U.gen++; },true));
@@ -744,7 +1166,7 @@ function noteCard(t){
       k.status==="done"?null:grip(k.id),
       h("input",{type:"checkbox",checked:k.status==="done","aria-label":"סמן כהושלמה",onchange:e=>toggleDone(k,e.target.checked)}),
       h("span",{class:"tx",onclick:()=>openEdit(k.id)},k.title),
-      ns?h("span",{class:"chip ok"},fmtDT.format(ns.start)):null, late?h("span",{class:"chip warn"},"עבר מועד"):null, linkChips(k)); };
+      ns?h("span",{class:"chip ok"},fmtDT.format(ns.start)):null, late?h("span",{class:"chip warn"},"עבר מועד"):null, linkChips(k), attView(k)); };
   const canSub=depthOf(t)<S.settings.maxDepth && t.status!=="done";
   const addIn=canSub?h("input",{type:"text",id:"add-"+t.id,placeholder:"+ פריט ברשימה","aria-label":"פריט חדש ב"+t.title,autocomplete:"off"}):null;
   if(addIn) addIn.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); const v=addIn.value.trim(); if(!v) return; addIn.value="";
@@ -762,6 +1184,7 @@ function noteCard(t){
       h("span",{class:"qdot","--qc":q.c,title:q.name,"aria-label":q.name})),
     t.notes?h("div",{class:"nnotes",onclick:()=>openEdit(t.id)},t.notes.length>220?t.notes.slice(0,220)+"…":t.notes):null,
     linkChips(t),
+    attView(t),
     open.map(ck),
     addIn?h("div",{class:"addi"},addIn):null,
     done.length?h("details",{open:S.openDone.has(t.id)||null,ontoggle:e=>{ e.target.open?S.openDone.add(t.id):S.openDone.delete(t.id); }},h("summary",null,done.length===1?"פריט אחד שסומן":`${done.length} פריטים שסומנו`),done.map(ck)):null,
@@ -826,7 +1249,7 @@ function taskRow(t, d){
     grip(t.id),
     h("button",{class:"caret"+(kids.length?"":" none"),"aria-expanded":String(!collapsed),"aria-label":collapsed?"פתח":"סגור",html:ICONS.caret,onclick:()=>{ collapsed?S.collapsed.delete(t.id):S.collapsed.add(t.id); try{localStorage.setItem("mm.collapsed",JSON.stringify([...S.collapsed]));}catch(e){} render(); }}),
     h("input",{type:"checkbox",class:"chk",checked:t.status==="done","aria-label":"סמן כהושלמה",onchange:e=>toggleDone(t,e.target.checked)}),
-    h("div",{class:"tmain",onclick:()=>openEdit(t.id)}, h("div",{class:"ttl"},t.title), h("div",{class:"meta"},metaChips(t)), linkChips(t)),
+    h("div",{class:"tmain",onclick:()=>openEdit(t.id)}, h("div",{class:"ttl"},t.title), h("div",{class:"meta"},metaChips(t)), linkChips(t), attView(t)),
     h("div",{class:"tacts"},
       canSub?icon("plus","הוסף תת־משימה",()=>openNew(t.id)):null,
       t.status!=="done"?icon("cal","מצא זמן ביומן",()=>openSchedule(t.id)):null));
@@ -836,7 +1259,7 @@ function taskRow(t, d){
 }
 function viewTree(){
   const roots=filterRoots(children(null).filter(t=>S.showDone||t.status!=="done"));
-  const box=h("div",null, quickAdd(), catBar());
+  const box=h("div",null, composer(), catBar());
   if(!S.loaded && !S.dbMissing){ box.append(h("div",{class:"card muted"},"טוען משימות…")); return box; }
   if(!roots.length){
     box.append(h("div",{class:"card empty"},
@@ -1041,6 +1464,7 @@ function viewLinks(){
 
 /* ---------- modals ---------- */
 function modal(title, body, actions, cls){
+  const prevClean=S.modalCleanup; S.modalCleanup=null; if(prevClean) try{ prevClean(); }catch(e){}
   const root=document.getElementById("modal-root");
   const m=h("div",{class:"scrim",onclick:e=>{ if(e.target===e.currentTarget) closeModal(); }},
     h("div",{class:"modal"+(cls?" "+cls:""),role:"dialog","aria-modal":"true","aria-label":title},
@@ -1051,7 +1475,7 @@ function modal(title, body, actions, cls){
   document.addEventListener("keydown",escClose);
 }
 function escClose(e){ if(e.key==="Escape") closeModal(); }
-function closeModal(){ document.getElementById("modal-root").replaceChildren(); document.removeEventListener("keydown",escClose); }
+function closeModal(){ const c=S.modalCleanup; S.modalCleanup=null; document.getElementById("modal-root").replaceChildren(); document.removeEventListener("keydown",escClose); if(c) try{ c(); }catch(e){} }
 
 function taskForm(t){
   const f={ title:h("input",{type:"text",id:"f-title",value:t.title||""}),
@@ -1125,6 +1549,7 @@ function openEdit(id){
   const outcomeTxt={done:"הושלם",partial:"חלקי",missed:"לא בוצע"};
   const extra = hist.length ? [h("div",null,h("h3",null,"היסטוריית תזמון"),h("div",{class:"slots"},hist.map(s=>h("div",{class:"slot small"},h("span",null,slotLabel(s.start,s.end)),h("span",{class:"muted"},s.outcome?outcomeTxt[s.outcome]:(s.end>Date.now()?"מתוכנן":"ממתין לדיווח"))))))] : [];
   const canSub=depthOf(t)<S.settings.maxDepth;
+  const aed=attEditor(t, ()=>{ const v=read(); if(v.title) saveTask(id,v); }); if(aed) extra.unshift(aed);
   if(isSnoozed(t)) extra.unshift(h("div",{class:"notice",style:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"8px"}},h("span",null,"דחויה עד "+fmtD.format(new Date(t.snoozeUntil+"T12:00:00"))),h("button",{class:"btn small",onclick:()=>{ saveTask(id,{snoozeUntil:""}); closeModal(); toast("הדחייה בוטלה"); }},"בטל דחייה")));
   modal("עריכת משימה",[crumbs(t)?h("div",{class:"crumb"},crumbs(t)):null,...body,...extra].filter(Boolean),[
     h("button",{class:"btn primary",onclick:()=>{ const v=read(); if(!v.title) return; saveTask(id,v); closeModal(); }},"שמור"),
@@ -1521,7 +1946,7 @@ function openImport(){
     [h("button",{class:"btn primary",onclick:e=>go(e.currentTarget)},"ייבא")]);
 }
 window.__mzOpen=id=>{ if(S.tasks.has(id)) { closeModal(); openEdit(id); } else { window.__mzPendingOpen=id; window.__mzOpened=false; } };
-window.__mzBack=()=>{ if(document.querySelector("#modal-root .modal")){ closeModal(); return true; } return false; };
+window.__mzBack=()=>{ if(fabIsOpen()){ closeFab(); return true; } if(document.querySelector("#modal-root .modal")){ closeModal(); return true; } return false; };
 
 /* ---------- boot ---------- */
 render();

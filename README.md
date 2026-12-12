@@ -33,6 +33,8 @@
 ### 4. עדכון השרת בעתיד
 מדביקים את `Code.gs` החדש, ואז **Deploy ← Manage deployments ← ✏️ ← Version: New version ← Deploy**. הכתובת לא משתנה.
 
+מגרסה 4 השרת שומר תמונות, ציורים והקלטות בתיקייה `מצפן משימות – קבצים` ב־Google Drive. בפעם הראשונה אחרי ההדבקה בוחרים את הפונקציה `setup` ולוחצים **Run** כדי לאשר גישה ל־Drive, ורק אחר כך פורסים גרסה חדשה.
+
 ## פיתוח
 - הממשק רץ גם בדפדפן: `https://yoswagner.github.io/matzpen-app/`
 - `docs/shim.js` מחקה את ממשק הנתונים של Claude (`db`, `mcp`) מעל השרת, ולכן אותו `index.html` רץ גם כ־artifact ב־Claude.

@@ -186,8 +186,25 @@
       for (let i = 0; i < ops.length; i += 150) { await api("write", { ops: ops.slice(i, i + 150) }); if (onStep) onStep(Math.min(i + 150, ops.length), ops.length); }
       store.queue = []; persist(); await pull(); return ops.length;
     },
-    syncNow() { flush(); pull(); }
+    syncNow() { flush(); pull(); },
+    media: {
+      async upload(blob, name) {
+        const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+        try { return (await api("upload", { b64, mime: blob.type, name: name || "file" })).file; }
+        catch (e) { throw oldServer(e); }
+      },
+      async get(id) {
+        let j; try { j = await api("media", { id }); } catch (e) { throw oldServer(e); }
+        const bin = atob(j.media.b64 || ""); const u = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        return new Blob([u], { type: j.media.mime || "application/octet-stream" });
+      }
+    }
   };
+  function oldServer(e) {
+    if (e && e.code === "tool_error" && /unknown op/.test(e.message || "")) return { code: "server_outdated", message: "צריך לעדכן את השרת (Code.gs גרסה 4) כדי לשמור תמונות, ציורים והקלטות." };
+    return e;
+  }
 
   window.claude = {
     async use(name) {
